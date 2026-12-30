@@ -1,21 +1,28 @@
 // -------------------------------------------
+// Cache capacity validation
+// -------------------------------------------
+function validateCapacity(capacity) {
+  if (!Number.isInteger(capacity) || capacity <= 0) {
+    throw new RangeError("Capacity must be a positive integer");
+  }
+}
+
+// -------------------------------------------
 // LRU Cache Implementation
 // -------------------------------------------
 class LRUCache {
   constructor(capacity) {
+    validateCapacity(capacity);
     this.capacity = capacity;
-    this.cache = new Map(); // maintains insertion order
+    this.cache = new Map(); // oldest (least recent) -> newest (most recent)
   }
 
   get(key) {
     if (!this.cache.has(key)) return null;
 
     const value = this.cache.get(key);
-
-    // Move key to end → most recently used
     this.cache.delete(key);
     this.cache.set(key, value);
-
     return value;
   }
 
@@ -26,15 +33,14 @@ class LRUCache {
 
     this.cache.set(key, value);
 
-    // If over capacity, remove least recently used (first inserted)
     if (this.cache.size > this.capacity) {
-      const oldestKey = this.cache.keys().next().value;
-      this.cache.delete(oldestKey);
+      const leastRecentlyUsedKey = this.cache.keys().next().value;
+      this.cache.delete(leastRecentlyUsedKey);
     }
   }
 
   keys() {
-    return Array.from(this.cache.keys()).reverse(); // most recent first
+    return Array.from(this.cache.keys()).reverse(); // most recent -> oldest
   }
 
   contains(key) {
@@ -46,14 +52,14 @@ class LRUCache {
   }
 }
 
-
 // -------------------------------------------
 // FIFO Cache Implementation
 // -------------------------------------------
 class FIFOCache {
   constructor(capacity) {
+    validateCapacity(capacity);
     this.capacity = capacity;
-    this.cache = new Map();
+    this.cache = new Map(); // oldest inserted -> newest inserted
   }
 
   get(key) {
@@ -61,15 +67,23 @@ class FIFOCache {
   }
 
   put(key, value) {
-    if (this.cache.size >= this.capacity) {
-      const oldestKey = this.cache.keys().next().value;
-      this.cache.delete(oldestKey);
+    // Updating an entry must preserve its original insertion position.
+    // In particular, it must not evict another entry when the cache is full.
+    if (this.cache.has(key)) {
+      this.cache.set(key, value);
+      return;
     }
+
+    if (this.cache.size >= this.capacity) {
+      const oldestInsertedKey = this.cache.keys().next().value;
+      this.cache.delete(oldestInsertedKey);
+    }
+
     this.cache.set(key, value);
   }
 
   keys() {
-    return Array.from(this.cache.keys()); // oldest → newest
+    return Array.from(this.cache.keys()); // oldest -> newest
   }
 
   contains(key) {
@@ -81,45 +95,45 @@ class FIFOCache {
   }
 }
 
-
 // -------------------------------------------
-// Demo for Both LRU & FIFO
+// Demo
 // -------------------------------------------
-console.log("--- LRU Demo (capacity 3) ---");
+function runDemo() {
+  console.log("--- LRU Demo (capacity 3) ---");
 
-const lru = new LRUCache(3);
+  const lru = new LRUCache(3);
+  lru.put("A", 1);
+  lru.put("B", 2);
+  lru.put("C", 3);
+  console.log("Inserted A,B,C ->", lru.keys());
 
-lru.put("A", 1);
-lru.put("B", 2);
-lru.put("C", 3);
+  lru.get("A");
+  console.log("After get(A):", lru.keys());
 
-console.log("Inserted A,B,C ->", lru.keys());
+  lru.put("D", 4);
+  console.log("After put(D):", lru.keys(), "size=", lru.size());
+  console.log("Contains B?", lru.contains("B"));
+  console.log("Contains A?", lru.contains("A"));
 
-lru.get("A");
-console.log("After get(A):", lru.keys());
+  console.log("\n--- FIFO Demo (capacity 3) ---");
 
-lru.put("D", 4);
-console.log("After put(D):", lru.keys(), "size=", lru.size());
+  const fifo = new FIFOCache(3);
+  fifo.put("A", 1);
+  fifo.put("B", 2);
+  fifo.put("C", 3);
+  console.log("Inserted A,B,C ->", fifo.keys());
 
-console.log("Contains B?", lru.contains("B"));
-console.log("Contains A?", lru.contains("A"));
+  fifo.get("A");
+  console.log("After get(A) (no order change):", fifo.keys());
 
+  fifo.put("D", 4);
+  console.log("After put(D):", fifo.keys(), "size=", fifo.size());
+  console.log("Contains A?", fifo.contains("A"));
+  console.log("Contains B?", fifo.contains("B"));
+}
 
-console.log("\n--- FIFO Demo (capacity 3) ---");
+if (require.main === module) {
+  runDemo();
+}
 
-const fifo = new FIFOCache(3);
-
-fifo.put("A", 1);
-fifo.put("B", 2);
-fifo.put("C", 3);
-
-console.log("Inserted A,B,C ->", fifo.keys());
-
-fifo.get("A");
-console.log("After get(A) (no order change):", fifo.keys());
-
-fifo.put("D", 4);
-console.log("After put(D):", fifo.keys(), "size=", fifo.size());
-
-console.log("Contains A?", fifo.contains("A"));
-console.log("Contains B?", fifo.contains("B"));
+module.exports = { FIFOCache, LRUCache, validateCapacity };
